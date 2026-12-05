@@ -1,0 +1,58 @@
+# Results feed: copies lottery results from the GLO website into public/*.json
+# and publishes them on GitHub Pages. The app reads latest.json (expo.extra.resultsUrl).
+name: results-feed
+
+on:
+  schedule:
+    # Draw days (1st, 16th, and the day after in case the draw moves), every 10 min, 14:00–17:59 Thai time (UTC+7).
+    - cron: '*/10 7-10 1,2,16,17 * *'
+    # Daily catch-up at 07:30 Thai time, for draws on unusual dates (e.g. 30 Dec, holidays).
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: results-feed
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Fetch results from GLO
+        # A few draws failing (GLO rate limit) should not block publishing the rest; they are retried next run.
+        run: node build.ts || echo "::warning::some draws could not be fetched this run"
+
+      - name: Commit updated feed
+        run: |
+          git add public
+          if git diff --cached --quiet; then
+            echo "feed unchanged"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update results feed"
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
