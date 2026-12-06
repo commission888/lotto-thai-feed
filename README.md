@@ -28,14 +28,16 @@ The workflow `.github/workflows/results-feed.yml` runs the script:
 - every 10 minutes from 14:00 to 17:59 Thai time on the 1st, 2nd, 16th and 17th of each month;
 - once a day at 07:30 Thai time.
 
-It commits changed files and publishes `public` to GitHub Pages.
+It commits changed files. GitHub Pages serves the `main` branch, so the files appear at `https://<user>.github.io/<repo>/public/latest.json`. Pages caches them for about 10 minutes.
+
+Live feed: https://commission888.github.io/lotto-thai-feed/public/latest.json
 
 ### One-time setup
 
 1. Push this folder to a GitHub repository.
-2. In the repository, go to Settings → Pages → Build and deployment and set Source to "GitHub Actions".
+2. In the repository, go to Settings → Pages and set Source to "Deploy from a branch", with branch `main` and folder `/`.
 3. Go to Actions → results-feed and click "Run workflow" once.
-4. Put the published URL in `app/app.json` under `expo.extra.resultsUrl`, for example `https://<user>.github.io/<repo>/latest.json`.
+4. Put the published URL in `app/app.json` under `expo.extra.resultsUrl`, for example `https://<user>.github.io/<repo>/public/latest.json`.
 
 ## Caveats
 

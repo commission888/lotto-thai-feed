@@ -1,5 +1,7 @@
-# Results feed: copies lottery results from the GLO website into public/*.json
-# and publishes them on GitHub Pages. The app reads latest.json (expo.extra.resultsUrl).
+# Results feed: copies lottery results from the GLO website into public/*.json and commits them.
+# GitHub Pages serves this branch ("Deploy from a branch", main, /), so the app reads
+# https://<user>.github.io/<repo>/public/latest.json (expo.extra.resultsUrl).
+# (The actions/deploy-pages route failed on this repo with "Deployment failed", so branch mode is used.)
 name: results-feed
 
 on:
@@ -13,7 +15,6 @@ on:
 permissions:
   contents: write
   pages: write
-  id-token: write
 
 concurrency:
   group: results-feed
@@ -22,9 +23,6 @@ concurrency:
 jobs:
   feed:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -37,22 +35,23 @@ jobs:
         run: node build.ts || echo "::warning::some draws could not be fetched this run"
 
       - name: Commit updated feed
+        id: commit
         run: |
           git add public
           if git diff --cached --quiet; then
             echo "feed unchanged"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Update results feed"
             git push
           fi
 
-      - uses: actions/configure-pages@v6
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: public
-
-      - id: deploy
-        uses: actions/deploy-pages@v5
+      - name: Rebuild GitHub Pages
+        # Pushes made with GITHUB_TOKEN may not start a Pages build on their own, so ask for one.
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --jq .status
